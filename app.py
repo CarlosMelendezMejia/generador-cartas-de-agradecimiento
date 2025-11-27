@@ -134,6 +134,14 @@ with st.sidebar:
         st.caption("📏 8.5 x 11 pulgadas (estándar norteamericano)")
     
     output_dir = st.text_input("Directorio de salida", value="constancias_generadas")
+
+    st.markdown("---")
+
+    # Formatos de salida
+    st.subheader("🧾 Formatos de salida")
+    generar_png = st.checkbox("Imágenes PNG individuales", value=True, key="generar_png")
+    generar_pdf_individual = st.checkbox("PDFs individuales", value=True, key="generar_pdf_individual")
+    generar_pdf_combinado = st.checkbox("PDF combinado con todas las constancias", value=True, key="generar_pdf_combinado")
     
     st.markdown("---")
     
@@ -278,6 +286,19 @@ with tab3:
             st.info(f"📄 {len(st.session_state.df)} constancias para generar")
         st.info(f"📁 Guardar en: `{output_dir}/`")
         st.info(f"📄 Formato: {page_format}")
+
+        # Resumen de formatos de salida
+        formatos = []
+        if generar_png:
+            formatos.append("PNG")
+        if generar_pdf_individual:
+            formatos.append("PDFs individuales")
+        if generar_pdf_combinado:
+            formatos.append("PDF combinado")
+        if formatos:
+            st.info("🧾 Salida: " + ", ".join(formatos))
+        else:
+            st.warning("⚠️ No has seleccionado ningún formato de salida")
         
         # Mostrar qué fuente se usará
         if font_file is not None:
@@ -377,13 +398,21 @@ with tab3:
                             
                             constancia_png = f"{output_dir}/png/{num_de_cuenta}.png"
                             constancia_pdf = f"{output_dir}/pdf/{num_de_cuenta}.pdf"
-                            
-                            # Generar constancia PNG
-                            generator.create_constancia(nombre, constancia_png)
-                            png_paths.append(constancia_png)
-                            
-                            # Generar PDF individual
-                            generator.create_pdf_from_png(constancia_png, constancia_pdf)
+
+                            # Generar constancia PNG (si se selecciona)
+                            if generar_png or generar_pdf_individual or generar_pdf_combinado:
+                                generator.create_constancia(nombre, constancia_png)
+                                if generar_png or generar_pdf_combinado:
+                                    png_paths.append(constancia_png)
+
+                            # Generar PDF individual (si se selecciona)
+                            if generar_pdf_individual:
+                                # Si no se generó antes el PNG, se asegura generarlo
+                                if not os.path.exists(constancia_png):
+                                    generator.create_constancia(nombre, constancia_png)
+                                    if generar_png or generar_pdf_combinado:
+                                        png_paths.append(constancia_png)
+                                generator.create_pdf_from_png(constancia_png, constancia_pdf)
                             
                             progress = (index + 1) / total
                             progress_bar.progress(progress)
@@ -393,7 +422,7 @@ with tab3:
                             st.error(f"Error procesando {row.get('nombre', 'desconocido')}: {e}")
                     
                     # Generar PDF combinado
-                    if png_paths:
+                    if generar_pdf_combinado and png_paths:
                         pdf_filename = f"TODAS_LAS_CONSTANCIAS_{page_format}.pdf"
                         combined_pdf_path = f"{output_dir}/{pdf_filename}"
                         generator.create_combined_pdf(png_paths, combined_pdf_path)
@@ -430,14 +459,23 @@ with tab3:
                 
                 col1, col2, col3 = st.columns(3)
                 with col1:
-                    st.metric("📄 PDFs Individuales", f"{total}", delta=None)
+                    if generar_pdf_individual:
+                        st.metric("📄 PDFs Individuales", f"{total}", delta=None)
+                    else:
+                        st.metric("📄 PDFs Individuales", "0", delta=None)
                 with col2:
-                    st.metric("🖼️ Imágenes PNG", f"{total}", delta=None)
+                    if generar_png:
+                        st.metric("🖼️ Imágenes PNG", f"{total}", delta=None)
+                    else:
+                        st.metric("🖼️ Imágenes PNG", "0", delta=None)
                 with col3:
-                    st.metric("📚 PDF Combinado", "1", delta=None)
+                    if generar_pdf_combinado:
+                        st.metric("📚 PDF Combinado", "1", delta=None)
+                    else:
+                        st.metric("📚 PDF Combinado", "0", delta=None)
                 
                 # Mostrar preview de la primera constancia
-                if os.path.exists(f"{output_dir}/png"):
+                if generar_png and os.path.exists(f"{output_dir}/png"):
                     png_files = sorted([f for f in os.listdir(f"{output_dir}/png") if f.endswith('.png')])
                     if png_files:
                         st.markdown("---")
